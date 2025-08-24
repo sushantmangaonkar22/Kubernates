@@ -1,0 +1,432 @@
+
+
+Killercoda
+
+##Minukube installation on aws ec2
+required 2 core cpu
+
+sudo su
+
+#Now install docker
+
+sudo apt update && apt -y install docker.io
+
+#install Kubectl
+
+curl -LO "https://storage.googleapis.com/kubernetes-release/release/$(curl -s https://storage.googleapis.com/kubernetes-release/release/stable.txt)/bin/linux/amd64/kubectl"    
+chmod +x ./kubectl
+sudo mv ./kubectl /usr/local/bin/kubectl
+
+#check kubectl
+
+which kubectl
+
+#check version on Kubectl
+
+kubectl version
+
+##install minikube
+curl -Lo minikube https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64 && chmod +x minikube && sudo mv minikube /usr/local/bin/minikube
+
+## command to install conntrack # required for run minikube
+
+apt install conntrack 
+
+*************************************
+
+https://github.com/LondheShubham153/kubestarter/tree/main  
+kubernates version 1.19 or 1.30
+create user
+create ec2 ubuntu
+awsl cli install
+aws cli login
+eksctl install
+install kubectl
+aws configure --secreat key and access key
+give admin acces or required acces to user
+
+
+********************************************************************************
+
+git hub repo: kubernates project
+
+https://github.com/LondheShubham153/kubestarter.git
+
+kubectl get pods -n namespace  -- to check how many pods are available
+
+kubectl scale deployment apache-deployment -n apache-hpa --replicas=1       #for scalling #apache-hpa= namespace
+
+###Horizantal pod autoscalling
+#resources
+request= minimum amount of cpu required to run application   ex= 100m    100/1000=10%
+limit= max limit #byond this cpu can not increase            ex: 200m    200/1000=20%
+
+when limit is over this pod can not handel more request
+
+We can put number in HPA configuration (replica) minimum 1 maximum 10 or anything
+
+We can put threshould  on pod  for 50% cpu utilization byond this new pod will create. 50%< new pod
+
+
+#metric server
+pod resources utilization track and inform to horizantal pod autoscaller  for scalling 
+
+#replicas  = max no of pod count in deployment   
+
+HPA will target to deployment when 20%cpu utlization exceeded then new pod will create  
+
+EX: replicas=5
+    now 1 pod us there and cpu utlization on this pod incereses more than 50% then new pod will launch  if load increasse this pods count scale up up to 05 bcz replica=5
+
+
+#kubectl get hpa -n apache-hpa  #to monitor pods and cpu
+
+#to generate  load on web fpor scalling 
+while true; do wget -q -O- http://3.140.240.43:8081/; done
+
+
+kubectl get hpa -n apache-hpa   # to check pod or load count after load 
+
+
+
+##to deploy application on cluster
+1.namespaces
+2. deployment'
+3. service
+4.ingress
+5. autoscalling HPA(horizantal pos autoscalling)
+
+HELM charts == provide templetes for #package manager for K8S
+1.namespaces
+2. deployment'
+3. service
+4.ingress
+
+we need to insert values
+5. autoscalling
+
+We need to insatll helm and it will provide templates for you
+we need to just update valus in values.yml   like image name according to docker hub /ports map replica count etc
+
+helm install appname
+
+
+Api version = V1/  # api group blank ""
+API version =kind deployment     # api version "apps"
+ API version =kind ingress      # api version "networking.k8s.io/v1"
+
+ 
+Role based access control (RBAC)
+
+USER = minikube user 	ubuntu user 
+Service account=   used for resource to resource communication helps
+
+===================================================================================
+kubectl config set-context --current --namespace=eks-sample-app  # set namespace
+kubectl describe deployment eks-sample-deployment -n eks-sample-app   # decribe deployment
+watch kubectl get pods  # check live status of POD every 2 sec using while rolling updates to check 
+
+echo "c3VzaGFudAo=" | base64 --decode    # to decode
+echo "sushant" | base64      # to encode 
+
+kubectl logs mysql-7bb9765c8c-z2fs5 -n mysql  # check logs
+
+yamllint persistentVols.yml   #for yaml validation
+
+kubectl exec -it mysql-6f4cf78f8-fvnjl -- /bin/bash    # to enter in POD 
+while true; do wget -q -O- http://54.200.89.129:8081/; done    ##for generate traffic
+
+===========HELM
+Helm list #to list charts
+helm uninstall chartname  # uninstall helm chartname
+helm lint   # used to validate your Helm chart before deploying it.
+helm history chartname # to check revisions
+helm install my-app ./chart -f values.yaml -f values-prod.yaml  # to handel multi environments
+helm rollback my-notes-app 1   # for rollback revision. when you rollback revision helm will launch new revision from existing chart
+
+kubectl rollout undo deployment <name> ##You deployed a new version of your app, and it broke the live environment.	
+
+
+
+
+
+
+
+=================================================================EKS=====================================================
+###pod.yml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-pod
+  namespace: nginx
+spec:
+  containers:
+    - name: nginx
+      image: nginx:latest
+      ports:
+      - containerPort: 80 
+	  
+================================================namespace============================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nginx
+  labels:
+    name: nginx
+=================================================###deployment.yml=========================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+  namespace: nginx
+  labels: 
+   app: app-nginx 
+spec:
+  replicas: 5
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      name: nginx-pod
+      namespace: nginx
+      labels:
+        app: nginx
+    spec: 
+     containers:
+       - name: nginx
+         image: trainwithshubham/notes-app:latest
+         ports:
+           - containerPort: 8000
+================================================###service.yml========================
+apiVersion: v1
+kind: Service
+metadata: 
+  name: nginx-service
+  namespace: nginx
+  labels: 
+   app: nginx
+spec:
+  selector: 
+   app: nginx
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000
+  type: LoadBalancer
+  
+======================================================================01deployment.yml========================
+apiVersion: apps/v1
+kind: Deployment
+metadata: 
+ name: eks-sample-deployment
+ namespace: eks-sample-app
+ labels: 
+  app: eks-sample-app
+spec: 
+ replicas: 5
+ selector: 
+  matchLabels: 
+   app: eks-sample-app
+ template: 
+   metadata:
+     labels: 
+       app: eks-sample-app
+   spec: 
+    containers:
+     - name: eks-sample-app
+       image: nginx:1.22.1
+       ports:
+         - name: http
+           containerPort: 80
+		   
+=======================================================================01service.yml======================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: eks-sample-service
+  namespace: eks-sample-app
+  labels:
+    app: eks-sample-app
+spec:
+  type: ClusterIP
+  selector:
+    app: eks-sample-app
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
+========================================================================02deployment.yml=====================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata: 
+ name: eks-sample-deployment
+ namespace: eks-sample-app
+ labels: 
+  app: eks-sample-app
+spec: 
+ replicas: 5
+ selector: 
+  matchLabels: 
+   app: eks-sample-app
+ template: 
+   metadata:
+     labels: 
+       app: eks-sample-app
+   spec: 
+    containers:
+     - name: eks-sample-app
+       image: nginx:1.23.3
+       ports:
+         - name: http
+           containerPort: 80
+		   
+======================================================================configMap.yml======================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata: 
+  name: mysql-config
+  namespace: mysql
+  labels:
+    app: todo
+data:
+  MYSQL_DB: "todo-db"
+  
+==========================================================================secrets.yml======================================================
+apiVersion: v1
+kind: ConfigMap
+metadata: 
+  name: mysql-config
+  namespace: mysql
+  labels:
+    app: todo
+data:
+  MYSQL_DB: "todo-db"
+ 
+===========================================================================================================================================
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: mysql-pv-volume
+  namespace: mysql
+  labels:
+    type: local
+spec:
+  storageClassName: manual
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: "/home/ubuntu/projects/mysql/volume"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-pv-claim
+  namespace: mysql
+spec:
+  storageClassName: manual
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+	  
+===================================================================================================
+kubectl apply -f apache-role.yml -n apache-namespace
+  776  kubectl decribe role apache-manager -n apache-namespace
+  777  kubectl describe role apache-manager -n apache-namespace
+  778  vim apache-rolebinding.yml
+  779  kubetcl apply -f apache-rolebinding.yml -n apache-namespace
+  780  kubectl apply -f apache-rolebinding.yml -n apache-namespace
+  781  kubectl auth whoami
+  782  kubectl auth can-i get deployment -n apache-namespace --as=minikube-user
+  783  kubectl auth can-i get pod -n apache-namespace --as=minikube-user
+  784* kubectl auth can-i get service -n apache-namespace --as=minikube-
+  785  kubectl auth can-i get ingress -n apache-namespace --as=minikube-user
+  786  kubectl auth can-i create deployment -n apache-namespace --as=minikube-user
+  787  kubectl get all -n apache-namespace
+  788  kubectl apply -f apache-deployment.yml
+  789  kubectl get all
+  790  kubectl describe pod/apache-deployemnt-5b485598fd-dd29d -n apache-namespace
+  791  kubectl describe pod/apache-deployemnt-5b485598fd-dd29d
+  792  kubectl delete -f apache-deployment.yml
+  793  kubectl apply -f apache-deployment.yml -n apache-namespace
+  794  ubectl get all
+  795  kubectl get all
+  796  kubectl get all -n apache-namespace
+  797  kubectl decribe pod/apache-deployemnt-5b485598fd-5sm7j -n apache-namespace
+  798  kubectl describe pod/apache-deployemnt-5b485598fd-5sm7j -n apache-namespace
+  799  kubectl auth can-i create deployment -n apache-namespace --as=serviceaccount:default
+  800  kubectl auth can-i create deployments --as=system:serviceaccount:default:default
+  801  kubectl delete -f apache-deployment.yml -n apache-namespace
+  802  kubectl create -f apache-deployment.yml --as:minikube-user
+  803  kubectl apply -f apache-deployment.yml --as:minikube-user
+  804  kubectl apply -f apache-deployment.yml --as=minikube-user
+  805  ll
+  806  vi apache-role
+  807  vi apache-role.yml
+  808  kubectl apply -f apache-deployment.yml --as=minikube-user
+  809  kubectl apply -f apache-role.yml -n apache-namepsace
+  810  kubectl apply -f apache-role.yml -n apache-namespace
+  811  kubectl apply -f apache-deployment.yml --as=minikube-user
+  812  vi apache-role.yml
+  813  kubectl apply -f apache-role.yml
+  814  kubectl apply -f apache-deployment.yml --as=minikube-user
+  815  vi apache-role.yml
+  816  kubectl apply -f apache-deployment.yml --as=minikube-user
+  817  clear
+  818  kubectl apply -f apache-deployment.yml --as=minikube-user
+  819  cat apache-role
+  820  cat apache-role.yml
+  821  kubectl apply -f apache-deployment.yml --namespace=apache-namespace --as=minikube-user
+  822  vi apache-role.yml
+  823  cat apache-role.yml
+  824  vi apache-role.yml
+  825  kubectl apply -f apache-deployment.yml --namespace=apache-namespace --as=minikube-user
+  826  kubectl apply -f apache-role.yml
+  827  kubectl apply -f apache-deployment.yml --namespace=apache-namespace --as=minikube-user
+  828  kubectl get all -n apache-namespace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
